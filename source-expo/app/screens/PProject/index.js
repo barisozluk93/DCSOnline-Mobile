@@ -66,14 +66,29 @@ const PProject = () => {
       <Header
         title={t('declaration')}
         renderLeft={() => {
-          if (authorizedFirms) {
-            return (
-              <TouchableOpacity style={[styles.container, { borderColor: colors.border }]} onPress={() => navigation.navigate('PAuthorizedFirmFilter')}>
-                <Text numberOfLines={2} style={{ width: 95 }}>{authorizedFirms.filter(f => f.musteriid == selectedAuthorizedFirm)[0].name}</Text>
-                <Icon style={{ width: 25, paddingTop: 8 }} name="angle-down" size={20} enableRTL={true} color={colors.text} />
-              </TouchableOpacity>
-            );
-          }
+          if (!authorizedFirms) return null;
+          const currentFirm = authorizedFirms.find((f) => f.musteriid == selectedAuthorizedFirm);
+
+          return (
+            <TouchableOpacity
+              activeOpacity={0.8}
+              style={[styles.container, { borderColor: colors.border }]}
+              onPress={() => navigation.navigate("PAuthorizedFirmFilter")}
+            >
+              <Text
+                numberOfLines={2}
+                ellipsizeMode="tail" // Uzun isimlerin sonuna ... koyar ama genişlik arttığı için daha çok kelime sığar
+                style={[styles.firmText, { color: colors.text }]}
+              >
+                {currentFirm?.name || t("select_firm")}
+              </Text>
+              <Icon
+                name="angle-down"
+                size={18}
+                color={colors.text}
+              />
+            </TouchableOpacity>
+          );
         }}
         renderRight={() => {
           // return (
@@ -129,9 +144,9 @@ const PProject = () => {
             <TouchableOpacity
               disabled={page === 1}
               onPress={() => setCurrentPage(page - 1)}
-              style={{marginHorizontal: 6, opacity: page === 1 ? 0.4 : 1 }}
+              style={{ marginHorizontal: 6, opacity: page === 1 ? 0.4 : 1 }}
             >
-              <Text style={{paddingVertical: 2.5, borderRadius: 8, height: 25, textAlign: "center", color: colors.text, fontSize: 16 }}>‹ {t('prev')}</Text>
+              <Text style={{ paddingVertical: 2.5, borderRadius: 8, height: 25, textAlign: "center", color: colors.text, fontSize: 16 }}>‹ {t('prev')}</Text>
             </TouchableOpacity>
 
             <TouchableOpacity disabled={true}>

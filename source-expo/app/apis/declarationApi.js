@@ -1,12 +1,12 @@
 import api from './axiosClient';
 
 export const getByRefId = async (refid) => {
-  const response = await api.get("/declaration/refid/" + refid);
+  const response = await api.get(`/declaration/refid/${encodeURIComponent(refid)}`);
   return response;
 };
 
 export const getDetailById = async (declarationid) => {
-  const response = await api.get("/declaration/" + declarationid);
+  const response = await api.get(`/declaration/${encodeURIComponent(declarationid)}`);
   return response;
 };
 
@@ -25,17 +25,17 @@ export const listDeclarationRequest = async (musteriid, page, pageSize, filters)
 };
 
 export const listDeclarationYYSRequest = async (musteriid) => {
-  const response = await api.get("/declaration/unapproved-yys?musteriid=" + musteriid);
+  const response = await api.get("/declaration/unapproved-yys", { params: { musteriid } });
   return response;
 };
 
 export const listDeclarationArchieveRequest = async (declarationid) => {
-  const response = await api.get(`/declaration/${declarationid}/archives`);
+  const response = await api.get(`/declaration/${encodeURIComponent(declarationid)}/archives`);
   return response.data;
 };
 
 export const getDeclarationPDF = async (declarationid, archiveid) => {
-  const response = await api.post(`/declaration/${declarationid}/archives/download`, {
+  const response = await api.post(`/declaration/${encodeURIComponent(declarationid)}/archives/download`, {
     arsivIds: [archiveid]
   }, {
     responseType: 'arraybuffer',
@@ -47,12 +47,9 @@ export const getDeclarationPDF = async (declarationid, archiveid) => {
 };
 
 export const approveYYS = async (declarationid, musteriid) => {
-  const response = await api.put(`/declaration/${declarationid}/approve-yys`, {
+  const response = await api.put(`/declaration/${encodeURIComponent(declarationid)}/approve-yys`, {
     beyannameid: declarationid,
     musteriid: musteriid
   });
   return response.data;
 };
-
-
-

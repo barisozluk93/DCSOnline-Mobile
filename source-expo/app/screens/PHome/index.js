@@ -7,7 +7,6 @@ import { Header, Dashboard, SafeAreaView, Text, TabTag, Tag, Icon } from "@/comp
 import styles from "./styles";
 import { useDispatch, useSelector } from "react-redux";
 import { useFocusEffect } from "@react-navigation/native";
-import { getRequestIdRequest } from "@/apis/reportApi";
 
 const PHome = (props) => {
   const dispatch = useDispatch();
@@ -16,18 +15,15 @@ const PHome = (props) => {
   const { colors } = useTheme();
 
   const { authorizedFirms, selectedAuthorizedFirm } = useSelector((state) => state.user);
-  const [dashboardData, setDashboardData] = useState([]);
-  const [tableauToken, setTableauToken] = useState();
-  const [requestId, setRequestId] = useState();
   const skipNextResetRef = useRef(false);
-
+  const locale = i18n.language || "tr";
   const DashboardData = useMemo(() => [
     {
       type: 'declaration',
       data:
         [
           {
-            id: 'https://reports.dcscustoms.com.tr/views/BeyannameListesi-ToplamBeyanname/YllaraGreBeyannameSaylar',
+            id: 'declaration-count-by-year',
             chartType: 'card',
             title: t('total_number_of_decs'),
             byParameter: t('last_five_years'),
@@ -38,7 +34,7 @@ const PHome = (props) => {
             }
           },
           {
-            id: 'https://reports.dcscustoms.com.tr/views/BeyannameListesi-ToplamFaturaTutar/YllaraGreFaturaTutar',
+            id: 'declaration-invoice-by-year',
             chartType: 'card',
             title: t('total_invoice_amount'),
             byParameter: t('last_five_years'),
@@ -49,7 +45,7 @@ const PHome = (props) => {
             }
           },
           {
-            id: 'https://reports.dcscustoms.com.tr/views/BeyannameListesi-ToplamKymet/YllaraGreKymet',
+            id: 'declaration-value-by-year',
             chartType: 'card',
             title: t('total_value'),
             byParameter: t('last_five_years'),
@@ -60,7 +56,7 @@ const PHome = (props) => {
             }
           },
           {
-            id: 'https://reports.dcscustoms.com.tr/views/BeyannameListesi-ToplamVergi/YllaraGreToplamVergi',
+            id: 'declaration-tax-by-year',
             chartType: 'card',
             title: t('total_tax'),
             byParameter: t('last_five_years'),
@@ -71,7 +67,7 @@ const PHome = (props) => {
             }
           },
           {
-            id: 'https://reports.dcscustoms.com.tr/views/BeyannameListesi-BeyanTipineGreToplamBeyannameSaylarveFaturaTutarlar/BeyanTipineGreBeyannameSaylar',
+            id: 'declaration-by-type',
             chartType: 'pie',
             title: t('total_number_of_decs'),
             byParameter: t('by_dec_type'),
@@ -82,7 +78,7 @@ const PHome = (props) => {
             }
           },
           {
-            id: 'https://reports.dcscustoms.com.tr/views/BeyannameListesi-TamaeklineGreBeyannameSaylarveFaturaTutarlar/TamaeklineGreBeyannameSaylar',
+            id: 'declaration-by-transport',
             chartType: 'pie',
             title: t('total_number_of_decs'),
             byParameter: t('by_transportation_type'),
@@ -93,7 +89,7 @@ const PHome = (props) => {
             }
           },
           {
-            id: 'https://reports.dcscustoms.com.tr/views/BeyannameListesi-AylaraGreToplamBeyannameSaylarveFaturaTutarlar/AylaraGreToplamBeyannameSaylarveFaturaTutarlar',
+            id: 'declaration-by-month',
             chartType: 'bar',
             title: t('total_invoice_amount'),
             byParameter: t('by_month'),
@@ -104,7 +100,7 @@ const PHome = (props) => {
             }
           },
           {
-            id: 'https://reports.dcscustoms.com.tr/views/BeyannameListesi-TedarikilereGreBeyannameSaylarveFaturaTutarlar/TedarikilereGreBeyannameSaylar',
+            id: 'declaration-by-supplier',
             chartType: 'progress',
             title: t('total_number_of_decs') + ' (Top 5)',
             byParameter: t('by_suppliers'),
@@ -121,7 +117,7 @@ const PHome = (props) => {
       data:
         [
           {
-            id: "https://reports.dcscustoms.com.tr/views/KalemListesi-YllaraGreKalemSaylar/YllaraGreKalemSaylar",
+            id: 'item-count-by-year',
             chartType: 'card',
             title: t('total_number_of_items'),
             byParameter: t('last_five_years'),
@@ -132,7 +128,7 @@ const PHome = (props) => {
             }
           },
           {
-            id: "https://reports.dcscustoms.com.tr/views/KalemListesi-YllaraGreFaturaTutar/YllaraGreFaturaTutar",
+            id: 'item-invoice-by-year',
             chartType: 'card',
             title: t('total_invoice_amount'),
             byParameter: t('last_five_years'),
@@ -143,7 +139,7 @@ const PHome = (props) => {
             }
           },
           {
-            id: "https://reports.dcscustoms.com.tr/views/KalemListesi-YllaraGreKymet/YllaraGreKymet",
+            id: 'item-value-by-year',
             chartType: 'card',
             title: t('total_value'),
             byParameter: t('last_five_years'),
@@ -154,7 +150,7 @@ const PHome = (props) => {
             }
           },
           {
-            id: "https://reports.dcscustoms.com.tr/views/KalemListesi-YllaraGreToplamKap/YllaraGreToplamKap",
+            id: 'item-packages-by-year',
             chartType: 'card',
             title: t('total_number_of_packages'),
             byParameter: t('last_five_years'),
@@ -165,7 +161,7 @@ const PHome = (props) => {
             }
           },
           {
-            id: 'https://reports.dcscustoms.com.tr/views/KalemListesi-BeyanTipineGreKalemSaylarveFaturaTutarlar/BeyanTipineGreKalemSaylar',
+            id: 'item-by-type',
             chartType: 'pie',
             title: t('total_number_of_items'),
             byParameter: t('by_dec_type'),
@@ -176,7 +172,7 @@ const PHome = (props) => {
             }
           },
           {
-            id: 'https://reports.dcscustoms.com.tr/views/KalemListesi-TamaeklineGreKalemSaylarveFaturaTutarlar/TamaeklineGreKalemSaylar',
+            id: 'item-by-transport',
             chartType: 'pie',
             title: t('total_number_of_items'),
             byParameter: t('by_transportation_type'),
@@ -187,7 +183,7 @@ const PHome = (props) => {
             }
           },
           {
-            id: 'https://reports.dcscustoms.com.tr/views/KalemListesi-AylaraGreKalemSaylarveFaturaTutarlar/AylaraGreKalemSaylar',
+            id: 'item-by-month',
             chartType: 'bar',
             title: t('total_invoice_amount'),
             byParameter: t('by_month'),
@@ -198,7 +194,7 @@ const PHome = (props) => {
             }
           },
           {
-            id: 'https://reports.dcscustoms.com.tr/views/KalemListesi-TedarikilereGreKalemSaylarveFaturaTutarlar/TedarikilereGreKalemSaylar',
+            id: 'item-by-supplier',
             chartType: 'progress',
             title: t('total_number_of_items') + ' (Top 5)',
             byParameter: t('by_suppliers'),
@@ -215,7 +211,7 @@ const PHome = (props) => {
       data:
         [
           {
-            id: 'https://reports.dcscustoms.com.tr/views/TareksRaporu-ToplamBeyanname/BeyannameSays',
+            id: 'tareks-declaration-count',
             chartType: 'card',
             style: {
               width: (Utils.getWidthDevice() - 28),
@@ -224,7 +220,7 @@ const PHome = (props) => {
             }
           },
           {
-            id: 'https://reports.dcscustoms.com.tr/views/TareksRaporu-ToplamBavuru/ToplamBavuru',
+            id: 'tareks-application-count',
             chartType: 'card',
             style: {
               width: (Utils.getWidthDevice() - 28),
@@ -232,7 +228,7 @@ const PHome = (props) => {
               backgroundColor: "transparent",
             }
           }, {
-            id: 'https://reports.dcscustoms.com.tr/views/TareksRaporu-AylaraGreBavuruSaylarveYzdelikDalm/AylaraGreBavuruSaylar',
+            id: 'tareks-applications-by-month',
             chartType: 'bar',
             title: t('tareks_distribution'),
             byParameter: t('by_month'),
@@ -243,7 +239,7 @@ const PHome = (props) => {
             }
           },
           {
-            id: 'https://reports.dcscustoms.com.tr/views/TareksRaporu-DurumlaraGreBavuruSaylarveYzdelikDalm/DurumlaraGreBavuruSaylar',
+            id: 'tareks-applications-by-status',
             chartType: 'bar',
             title: t('tareks_distribution'),
             byParameter: t('by_situation'),
@@ -254,7 +250,7 @@ const PHome = (props) => {
             }
           },
           {
-            id: 'https://reports.dcscustoms.com.tr/views/TareksRaporu-AylaraGreBavuruSaylarveDeiimOranlar/AylaraGreDeiimoran',
+            id: 'tareks-monthly-change',
             chartType: 'bar',
             title: t('tareks_change'),
             byParameter: t('by_month'),
@@ -265,7 +261,7 @@ const PHome = (props) => {
             }
           },
           {
-            id: 'https://reports.dcscustoms.com.tr/views/TareksRaporu-MenelkelerineGreYllkBavuruSaylarveYzdelikDalm/MeneBazlDeiimoran',
+            id: 'tareks-applications-by-origin',
             chartType: 'bar',
             title: t('tareks_distribution'),
             byParameter: t('by_origin'),
@@ -295,42 +291,8 @@ const PHome = (props) => {
   ];
 
   const [tab, setTab] = useState(tabs[0]);
+  const dashboardData = DashboardData.filter((group) => group.type === tab.id);
 
-
-  // ✅ token refresh spam engelleri
-  const refreshInFlight = useRef(false);
-  const lastRefreshAtRef = useRef(0);
-  const timerRef = useRef(null);
-
-  const getRemainingTime = (token) => {
-    try {
-      const base64Url = token.split(".")[1];
-      const base64 = base64Url.replace(/-/g, "+").replace(/_/g, "/");
-      const payload = JSON.parse(atob(base64));
-      const currentTime = Math.floor(Date.now() / 1000);
-      return payload.exp - currentTime;
-    } catch {
-      return 0;
-    }
-  };
-
-  const refreshToken = useCallback(async () => {
-    const now = Date.now();
-
-    if (now - lastRefreshAtRef.current < 10_000) return;
-
-    if (refreshInFlight.current) return;
-    refreshInFlight.current = true;
-
-    try {
-      const res = await getRequestIdRequest(selectedAuthorizedFirm);
-      setTableauToken(res.data.token);
-      setRequestId(res.data.requestId);
-      lastRefreshAtRef.current = Date.now();
-    } finally {
-      refreshInFlight.current = false;
-    }
-  }, [selectedAuthorizedFirm]);
 
   useFocusEffect(
     useCallback(() => {
@@ -342,69 +304,15 @@ const PHome = (props) => {
     }, [dispatch])
   );
 
-  useFocusEffect(
-    useCallback(() => {
-      let cancelled = false;
-
-      const clearTimer = () => {
-        if (timerRef.current) {
-          clearTimeout(timerRef.current);
-          timerRef.current = null;
-        }
-      };
-
-      const scheduleNext = (token) => {
-        const remainingSeconds = getRemainingTime(token);
-
-        const safeRemaining = Number.isFinite(remainingSeconds) ? remainingSeconds : 0;
-        const refreshInMs =
-          safeRemaining > 90 ? (safeRemaining - 60) * 1000 : 60 * 1000;
-
-        clearTimer();
-        timerRef.current = setTimeout(async () => {
-          if (cancelled) return;
-          await refreshToken();
-        }, refreshInMs);
-      };
-
-      const load = async () => {
-        try {
-          const res = await getRequestIdRequest(selectedAuthorizedFirm);
-          if (cancelled) return;
-
-          setTableauToken(res.data.token);
-          setRequestId(res.data.requestId);
-          lastRefreshAtRef.current = Date.now();
-
-          scheduleNext(res.data.token);
-        } catch (e) {
-          // istersen logla
-        }
-      };
-
-      load();
-
-      return () => {
-        cancelled = true;
-        clearTimer();
-      };
-    }, [selectedAuthorizedFirm, refreshToken])
-  );
-
-  useEffect(() => {
-    if (dashboardData && dashboardData[0] && (dashboardData[0].type === 'declaration' || dashboardData[0].type === 'item') && tab.id === 'tarkes') {
+  const changeTab = (nextTab) => {
+    if ((tab.id === 'tareks') !== (nextTab.id === 'tareks')) {
       dispatch({ type: 'DASHBOARD_INIT' });
     }
-    else if (dashboardData && dashboardData[0] && dashboardData[0].type === 'tareks' && (tab.id === 'declaration' || tab.id === 'item')) {
-      dispatch({ type: 'DASHBOARD_INIT' });
-    }
-
-    setDashboardData(DashboardData.filter((d) => d.type === tab.id));
-  }, [tab]);
+    setTab(nextTab);
+  };
 
   useEffect(() => {
     const onChange = () => {
-      setDashboardData([]);
       setTab(tabs[0]);
     };
     i18n.on("languageChanged", onChange);
@@ -459,7 +367,7 @@ const PHome = (props) => {
           style={{}}
           tabs={tabs}
           tab={tab}
-          onChange={(tabData) => setTab(tabData)}
+          onChange={changeTab}
         />
       </View>
 
@@ -477,10 +385,10 @@ const PHome = (props) => {
           renderItem={({ item }) => (
             <Dashboard
               data={item.data}
-              tableauToken={tableauToken}
-              requestId={requestId}
+              key={`${tab.id}:${selectedAuthorizedFirm}`}
+              companyId={selectedAuthorizedFirm}
+              locale={locale}
               tab={tab.id}
-              onAuthExpired={refreshToken}
               style={{ margin: 10, backgroundColor: colors.background, borderRadius: 10 }}
             />
           )}

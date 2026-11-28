@@ -304,6 +304,8 @@
   "warning": "Uyarı!",
   "error_login_message": "Geçersiz kullanıcı adı veya şifre.",
   "error_file_message": "Bir hata oluştu.",
+  "tableau_report_unconfigured": "Bu grafiğin rapor ayarları eksik.",
+  "tableau_report_retry": "Rapor açılamadı. Tekrar dene.",
   "sure": "Bu işlemi gerçekleştirmek istediğinize emin misiniz?",
   "pending": "Pending",
   "todo": "Everything",

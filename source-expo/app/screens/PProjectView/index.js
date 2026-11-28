@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, Platform, View } from 'react-native';
+import { ActivityIndicator, View } from 'react-native';
 import {
   Header,
   Icon,
-  SafeAreaView
+  SafeAreaView,
+  Text
 } from '@/components';
 import { BaseStyle, useTheme } from '@/config';
 import styles from './styles';
@@ -13,81 +14,47 @@ import { getDeclarationPDF } from '@/apis/declarationApi';
 import { Buffer } from "buffer";
 import PDF from "react-native-pdf";
 import RNBlobUtil from 'react-native-blob-util';
-import { Dimensions } from 'react-native';
-import Toast from 'react-native-toast-message';
 
- const PProjectView = () => {
+const PDF_DIR = `${RNBlobUtil.fs.dirs.DocumentDir}/pdf-cache`;
+
+const PProjectView = () => {
   const { t } = useTranslation();
   const { colors } = useTheme();
   const navigation = useNavigation();
   const route = useRoute();
   const [filePath, setFilePath] = useState();
-  const [item, setItem] = useState();
-  const PDF_DIR = `${RNBlobUtil.fs.dirs.DocumentDir}/pdf-cache`;
+  const [loadFailed, setLoadFailed] = useState(false);
+  const item = route.params?.item;
 
   useEffect(() => {
+    if (!item) return;
+    let active = true;
+    setFilePath(undefined);
+    setLoadFailed(false);
+
     const loadPdf = async () => {
-      const key = `${item.beyannameid}_${item.arsivid}`;
-
-      const cached = await getCachedPdfPath(key);
-      if (cached) {
-        setFilePath(cached);
-        return;
+      // Android's PDF viewer interprets a colon in a local path as a URI scheme.
+      const key = Buffer.from(JSON.stringify([item.beyannameid, item.arsivid])).toString('hex');
+      const path = `${PDF_DIR}/${key}.pdf`;
+      try {
+        if (!(await RNBlobUtil.fs.exists(path))) {
+          const response = await getDeclarationPDF(item.beyannameid, item.arsivid);
+          if (!active) return;
+          if (!(await RNBlobUtil.fs.exists(PDF_DIR))) {
+            await RNBlobUtil.fs.mkdir(PDF_DIR);
+          }
+          await RNBlobUtil.fs.writeFile(path, Buffer.from(response).toString('base64'), 'base64');
+        }
+        if (active) setFilePath(`file://${path}`);
+      } catch {
+        if (active) setLoadFailed(true);
       }
-      else {
-        getDeclarationPDF(item.beyannameid, item.arsivid).then(async (response) => {
-          const base64Pdf = Buffer.from(response).toString("base64");
-          const newFilePath = await savePdfToCache(key, base64Pdf);
-          setFilePath(newFilePath);
-        })
-          .catch((error) => {
-            Toast.show({
-              type: 'error',
-              text1: t('error'),
-              text2: t('error_file_message'),
-            });
-
-            setTimeout(() => {
-              navigation.goBack();
-            }, 250);
-          });
-      }
-    }
-    if (item) {
-      loadPdf();
-    }
-  }, [item])
-
-  const ensureDir = async () => {
-    const exists = await RNBlobUtil.fs.exists(PDF_DIR);
-    if (!exists) {
-      RNBlobUtil.fs.mkdir(PDF_DIR);
-    }
-  }
-
-  const getCachedPdfPath = async (key) => {
-    await ensureDir();
-
-    const path = `${PDF_DIR}/${key}.pdf`;
-    const exists = await RNBlobUtil.fs.exists(path);
-
-    return exists ? `file://${path}` : null;
-  }
-
-  const savePdfToCache = async (key, base64) => {
-    await ensureDir();
-
-    const path = `${PDF_DIR}/${key}.pdf`;
-    await RNBlobUtil.fs.writeFile(path, base64, 'base64');
-
-    return `file://${path}`;
-  }
-
-  useEffect(() => {
-    if (route?.params?.item) {
-      setItem(route?.params?.item);
-    }
-  }, [route?.params?.item]);
+    };
+    loadPdf();
+    return () => {
+      active = false;
+    };
+  }, [item]);
 
   if (item) {
     return (
@@ -102,31 +69,27 @@ import Toast from 'react-native-toast-message';
           }}
         />
 
-        {!filePath && <ActivityIndicator size="large" style={{ flex: 1 }} />}
+        {loadFailed && <Text style={styles.error}>{t('error_file_message')}</Text>}
+        {!loadFailed && !filePath && <ActivityIndicator size="large" style={{ flex: 1 }} />}
 
-        {filePath && <View
+        {!loadFailed && filePath && <View
           style={styles.container}>
           <PDF
-            source={{ uri: filePath, cache: true }}
+            source={{ uri: filePath }}
             enablePaging={true}
             style={{
               flex: 1,
               backgroundColor: colors.background,
-              width: Dimensions.get('window').width
+              width: '100%'
             }}
-            // onPageChanged={setPage}
-            onLoadComplete={(numberOfPages) => {
-            }}
-            onError={(error) => {
-            }}
-            onPressLink={(uri) => {
-            }}
+            onError={() => setLoadFailed(true)}
           />
 
         </View>}
       </SafeAreaView >
     );
   }
+  return null;
  };
 
  export default PProjectView;

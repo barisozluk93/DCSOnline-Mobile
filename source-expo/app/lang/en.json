@@ -303,6 +303,8 @@
   "error": "Error!",
   "error_login_message": "Invalid username or password.",
   "error_file_message": "An error has occured.",
+  "tableau_report_unconfigured": "This chart is missing its report settings.",
+  "tableau_report_retry": "The report could not be opened. Try again.",
   "sure": "Are you sure to perform this transaction?",
   "pending": "Pending",
   "todo": "Everything",

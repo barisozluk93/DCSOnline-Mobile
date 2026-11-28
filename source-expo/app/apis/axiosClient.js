@@ -4,7 +4,7 @@ import { refreshTokenRequest } from './authApi';
 import * as rootNavigation from '.././navigation/rootNavigation';
 
 const api = axios.create({
-  baseURL: 'https://yeni-dcsonline.dcscustoms.com.tr/api',
+  baseURL: 'https://dcsonline-unify.dcscustoms.com.tr/api',
 });
 
 let isRefreshing = false;
@@ -66,7 +66,6 @@ api.interceptors.response.use(
         // Refresh isteği
         const authResponse = await refreshTokenRequest(refreshToken);
         await saveToken(authResponse);
-        api.defaults.headers.Authorization = "Bearer " + authResponse.access_token;
         processQueue(null, authResponse.access_token);
         return api(originalRequest);
       } catch (err) {

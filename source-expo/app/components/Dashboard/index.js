@@ -14,22 +14,34 @@ import { useEffect, useMemo, useRef, useState, useCallback } from "react";
 import WebView from "react-native-webview";
 import { useTranslation } from "react-i18next";
 import { useSelector } from "react-redux";
+import { useIsFocused } from "@react-navigation/native";
+import { launchTableauReport } from "@/apis/reportApi";
+import tableauReportPaths from "@/config/tableauReportPaths.json";
+
+const TABLEAU_ORIGIN = "https://reports.dcscustoms.com.tr";
+const REPORT_IDS = {
+  declaration: "C3013220-81AA-46F9-9A91-D17BB175FDFF",
+  item: "4F793291-B7C2-49F2-BFE0-BAD1C8A7438C",
+  tareks: "E0FB29DE-0992-4D7E-B3A7-5D9CAAB17C88",
+};
 
 const Dashboard = ({
   style = {},
   data = [],
-  tableauToken,
-  requestId,
+  companyId,
+  locale,
   tab,
-  onAuthExpired,
 }) => {
   const { colors } = useTheme();
   const { t } = useTranslation();
   const { filter } = useSelector((state) => state.dashboard);
+  const isFocused = useIsFocused();
 
   const webViewRef = useRef(null);
   const [index, setIndex] = useState(0);
   const [loading, setLoading] = useState(true);
+  const [launch, setLaunch] = useState(null);
+  const [launchAttempt, setLaunchAttempt] = useState(0);
 
   // Resume sonrası kontrollü remount
   const [wvNonce, setWvNonce] = useState(0);
@@ -58,18 +70,67 @@ const Dashboard = ({
     return () => sub.remove();
   }, []);
 
-  useEffect(() => {
-    setIndex(0);
-    setLoading(true);
-    refreshLockRef.current = false;
-    authRefreshDoneForThisRequestRef.current = false;
-  }, [tab, requestId]);
-
   const current = useMemo(() => {
     if (!data?.length) return null;
     const safeIndex = Math.min(Math.max(index, 0), data.length - 1);
     return data[safeIndex];
   }, [data, index]);
+
+  useEffect(() => {
+    refreshLockRef.current = false;
+    authRefreshDoneForThisRequestRef.current = false;
+  }, [current?.id]);
+
+  const reportId = REPORT_IDS[tab];
+  const viewPath = tableauReportPaths[current?.id];
+  const viewUrl = viewPath && TABLEAU_ORIGIN + viewPath;
+  const launchKey = JSON.stringify([companyId, reportId, locale, launchAttempt]);
+  const currentLaunch = isFocused && launch?.key === launchKey ? launch : null;
+  const { token: tableauToken, requestId } = currentLaunch?.data ?? {};
+
+  useEffect(() => {
+    if (!isFocused || !companyId || !reportId) {
+      setLaunch(null);
+      return;
+    }
+
+    let active = true;
+    let expiryTimer;
+    setLoading(true);
+    setLaunch(null);
+
+    const openReport = async () => {
+      try {
+        const result = await launchTableauReport(companyId, reportId, locale);
+        if (!active) return;
+
+        const expiresIn = Date.parse(result?.expiresAt) - Date.now();
+        if (!result?.token || !result?.requestId ||
+            !Number.isFinite(expiresIn) || expiresIn <= 0) {
+          throw new Error("Invalid Tableau launch response");
+        }
+
+        setLaunch({ key: launchKey, data: result });
+        expiryTimer = setTimeout(() => {
+          authRefreshDoneForThisRequestRef.current = false;
+          refreshLockRef.current = false;
+          setLaunchAttempt((attempt) => attempt + 1);
+        }, expiresIn);
+      } catch {
+        if (active) setLaunch({ key: launchKey, failed: true });
+      }
+    };
+
+    openReport();
+    return () => {
+      active = false;
+      clearTimeout(expiryTimer);
+    };
+  }, [isFocused, companyId, reportId, locale, launchKey]);
+
+  const onAuthExpired = useCallback(() => {
+    setLaunchAttempt((attempt) => attempt + 1);
+  }, []);
 
   // ✅ token yok (loop sebebi olmasın)
   const webViewKey = useMemo(() => {
@@ -79,7 +140,7 @@ const Dashboard = ({
   activeKeyRef.current = webViewKey;
 
   const currentHtml = useMemo(() => {
-    if (!current || !tableauToken || !requestId) return "";
+    if (!current || !viewUrl || !tableauToken || !requestId) return "";
 
     const wvKey = webViewKey;
 
@@ -97,7 +158,6 @@ const Dashboard = ({
       appEnd: filter?.vf_ApplicationEndDate || bugunYmd,
     };
 
-    const requestIdParam = `<viz-parameter name="RequestParam" value="${requestId}"></viz-parameter>`;
     const yilFilter = `<viz-filter field="Yıl" value="${filter?.["vf_Yıl"] || "2026"}"></viz-filter>`;
     const beyanTipiFilter = filter?.["vf_Beyan Tipi"]
       ? `<viz-filter field="Beyan Tipi" value="${filter["vf_Beyan Tipi"]}"></viz-filter>`
@@ -106,7 +166,6 @@ const Dashboard = ({
       ? `<viz-filter field="Taşıma Şekli" value="${filter["vf_Taşıma Şekli"]}"></viz-filter>`
       : "";
 
-    const pRequest = requestIdParam;
     const pYil = current.chartType !== "card" && (isDec || isItem) ? yilFilter : "";
     const pBeyanTipi = (isDec || isItem) ? beyanTipiFilter : "";
     const pTasima = (isDec || isItem) ? tasimaFilter : "";
@@ -227,8 +286,12 @@ const Dashboard = ({
       viz.id = "tableau-viz";
 
       // ✅ token/src güvenli
-      viz.setAttribute("src", ${JSON.stringify(current.id)});
-      viz.setAttribute("token", ${JSON.stringify(tableauToken)});
+      viz.setAttribute("src", ${JSON.stringify(viewUrl).replace(/</g, "\\u003c")});
+      viz.setAttribute("token", ${JSON.stringify(tableauToken).replace(/</g, "\\u003c")});
+      var requestParameter = document.createElement("viz-parameter");
+      requestParameter.setAttribute("name", "RequestParam");
+      requestParameter.setAttribute("value", ${JSON.stringify(requestId).replace(/</g, "\\u003c")});
+      viz.appendChild(requestParameter);
       viz.setAttribute("background", "${colors.background}");
       viz.setAttribute("hide-tabs", "");
       viz.setAttribute("toolbar", "hidden");
@@ -241,7 +304,6 @@ const Dashboard = ({
         while (tmp.firstChild) viz.appendChild(tmp.firstChild);
       }
 
-      appendChildHtml(${JSON.stringify(pRequest)});
       appendChildHtml(${JSON.stringify(pYil)});
       appendChildHtml(${JSON.stringify(pBeyanTipi)});
       appendChildHtml(${JSON.stringify(pTasima)});
@@ -303,7 +365,7 @@ const Dashboard = ({
   </script>
 </body>
 </html>`;
-  }, [current, tableauToken, requestId, tab, filter, webViewKey]);
+  }, [current, tableauToken, requestId, viewUrl, tab, filter, webViewKey]);
 
   // ✅ source objesini memoize et (bazı cihazlarda gereksiz reload’ı azaltır)
   const webViewSource = useMemo(() => {
@@ -372,7 +434,7 @@ const Dashboard = ({
     setLoading(false);
   }, []);
 
-  if (!current || !tableauToken || !requestId) return null;
+  if (!current) return null;
 
   const Dots = ({ count, activeIndex, onPressDot }) => {
     if (!count || count <= 1) return null;
@@ -435,7 +497,7 @@ const Dashboard = ({
             }}
           />
 
-          <WebView
+          {currentLaunch?.data && viewUrl && <WebView
             ref={webViewRef}
             key={webViewKey}
             style={{ marginVertical: current.title || current.byParameter ? 10 : 0, height: current?.style?.height || 420, width: "100%" }}
@@ -455,9 +517,23 @@ const Dashboard = ({
               });
             }}
             {...androidProps}
-          />
+          />}
 
-          {loading && (
+          {!companyId && <Text>{t("select_firm")}</Text>}
+          {!!companyId && (!reportId || !viewUrl) && <Text>{t("tableau_report_unconfigured")}</Text>}
+          {currentLaunch?.failed && (
+            <TouchableOpacity onPress={() => {
+              authRefreshDoneForThisRequestRef.current = false;
+              refreshLockRef.current = false;
+              onAuthExpired();
+            }}>
+              <Text>{t("tableau_report_retry")}</Text>
+            </TouchableOpacity>
+          )}
+          {isFocused && !!companyId && !!reportId && !!viewUrl && !currentLaunch && (
+            <ActivityIndicator size="large" color={colors.primary} />
+          )}
+          {currentLaunch?.data && viewUrl && loading && (
             <View style={{ position: "absolute", inset: 0, backgroundColor: colors.background, justifyContent: "center" }}>
               <ActivityIndicator size="large" color={colors.primary} />
             </View>
@@ -474,12 +550,7 @@ const Dashboard = ({
           <Dots
             count={data?.length || 0}
             activeIndex={index}
-            onPressDot={(i) => {
-              setLoading(true);
-              refreshLockRef.current = false;
-              authRefreshDoneForThisRequestRef.current = false;
-              setIndex(i);
-            }}
+            onPressDot={setIndex}
           />
           <View style={{
             flexDirection: "row",
@@ -530,10 +601,9 @@ const Dashboard = ({
 Dashboard.propTypes = {
   style: PropTypes.oneOfType([PropTypes.object, PropTypes.array]),
   data: PropTypes.array,
-  tableauToken: PropTypes.string,
-  requestId: PropTypes.string,
+  companyId: PropTypes.string,
+  locale: PropTypes.string,
   tab: PropTypes.string,
-  onAuthExpired: PropTypes.func,
 };
 
 export default Dashboard;
